@@ -13,7 +13,7 @@ exports.handler = async (event) => {
           "Content-Type": "application/json; charset=utf-8",
           "Access-Control-Allow-Origin": "*",
         },
-        body: JSON.stringify({ status: 400, message: "Ticker is required", data: [] }),
+        body: JSON.stringify({ status: 400, message: "Cần có mã cổ phiếu", data: [] }),
       };
     }
 

@@ -9,11 +9,9 @@ const messageBox = document.getElementById("messageBox");
 const metricRecords = document.getElementById("metricRecords");
 const metricRecordsMeta = document.getElementById("metricRecordsMeta");
 const metricVolume = document.getElementById("metricVolume");
-const metricVolumeMeta = document.getElementById("metricVolumeMeta");
 const metricValue = document.getElementById("metricValue");
-const metricValueMeta = document.getElementById("metricValueMeta");
 const metricRoom = document.getElementById("metricRoom");
-const metricRoomMeta = document.getElementById("metricRoomMeta");
+
 const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 const apiBase = isLocalHost ? "/api/foreign" : "/.netlify/functions/foreign-flow";
 
@@ -109,7 +107,23 @@ function formatCompactNumber(value) {
   return `${sign}${numberFmt.format(Math.round(abs))}`;
 }
 
-function isLongRange(range) {
+function updateSignedText(el, value, { showPlus = true } = {}) {
+  if (!el) return;
+
+  el.textContent = `${showPlus && value > 0 ? "+" : ""}${formatCompactNumber(value)}`;
+  el.classList.remove("is-positive", "is-negative", "is-neutral");
+
+  if (value > 0) {
+    el.classList.add("is-positive");
+  } else if (value < 0) {
+    el.classList.add("is-negative");
+  } else {
+    el.classList.add("is-neutral");
+  }
+}
+
+function shouldAggregateMonthly(period, range) {
+  if (period === "last_12_months") return true;
   if (!range.start || !range.end) return false;
   const diffDays = (range.end.getTime() - range.start.getTime()) / 86400000;
   return diffDays > 183;
@@ -140,16 +154,24 @@ function updatePeriodUI() {
 }
 
 function setSummary(records, range, ticker, stats) {
-  metricRecords.textContent = formatLarge(records.length);
-  metricRecordsMeta.textContent = `${ticker.toUpperCase()} · ${formatFullDate(range.start)} → ${formatFullDate(range.end)}`;
-  metricVolume.textContent = `${stats.netVolume >= 0 ? "+" : ""}${formatCompactNumber(stats.netVolume)}`;
-  metricVolumeMeta.textContent = `${formatCompactNumber(stats.buyVolume)} mua - ${formatCompactNumber(stats.sellVolume)} bán`;
-  metricValue.textContent = `${stats.netValue >= 0 ? "+" : ""}${formatCompactNumber(stats.netValue)}`;
-  metricValueMeta.textContent = `${formatCompactNumber(stats.buyValue)} mua - ${formatCompactNumber(stats.sellValue)} bán`;
-  metricRoom.textContent = records.length ? formatCompactNumber(records[records.length - 1].cfr) : "-";
-  metricRoomMeta.textContent = records.length
-    ? `Điểm mới nhất vào ${formatFullDate(records[records.length - 1].date)}`
-    : "Không có dữ liệu";
+  if (metricRecords) {
+    metricRecords.textContent = formatLarge(records.length);
+  }
+  if (metricRecordsMeta) {
+    metricRecordsMeta.textContent = "";
+    metricRecordsMeta.hidden = true;
+  }
+  updateSignedText(metricVolume, stats.netVolume);
+  updateSignedText(metricValue, stats.netValue);
+  if (metricRoom) {
+    if (records.length) {
+      metricRoom.textContent = formatCompactNumber(records[records.length - 1].cfr);
+      metricRoom.classList.remove("is-positive", "is-negative", "is-neutral");
+    } else {
+      metricRoom.textContent = "-";
+      metricRoom.classList.remove("is-positive", "is-negative", "is-neutral");
+    }
+  }
 }
 
 function destroyChart(key) {
@@ -207,28 +229,23 @@ function buildChartDefaults() {
   };
 }
 
-function createBarChart(canvas, labels, buy, sell, titleUnit) {
+function createNetBarChart(canvas, labels, values, titleUnit) {
   return new Chart(canvas, {
     type: "bar",
     data: {
       labels,
       datasets: [
         {
-          label: `Mua ${titleUnit}`,
-          data: buy,
-          backgroundColor: "rgba(110, 231, 200, 0.8)",
-          borderColor: "rgba(110, 231, 200, 1)",
+          label: `Mua - bán ${titleUnit}`,
+          data: values,
+          backgroundColor(context) {
+            return context.raw >= 0 ? "rgba(110, 231, 200, 0.82)" : "rgba(255, 123, 123, 0.82)";
+          },
+          borderColor(context) {
+            return context.raw >= 0 ? "rgba(110, 231, 200, 1)" : "rgba(255, 123, 123, 1)";
+          },
           borderWidth: 1,
-          borderRadius: 10,
-          borderSkipped: false,
-        },
-        {
-          label: `Bán ${titleUnit}`,
-          data: sell.map((value) => -Math.abs(value)),
-          backgroundColor: "rgba(255, 123, 123, 0.8)",
-          borderColor: "rgba(255, 123, 123, 1)",
-          borderWidth: 1,
-          borderRadius: 10,
+          borderRadius: 3,
           borderSkipped: false,
         },
       ],
@@ -243,7 +260,7 @@ function createBarChart(canvas, labels, buy, sell, titleUnit) {
           beginAtZero: true,
           title: {
             display: true,
-            text: titleUnit,
+            text: `Mua - bán ${titleUnit}`,
             color: "#9ab0d1",
           },
         },
@@ -366,35 +383,32 @@ function normalizeRecords(records, range) {
     .sort((a, b) => a.date - b.date);
 }
 
-function updateCharts(records, range) {
-  const useMonthly = isLongRange(range);
+function updateCharts(records, range, period = state.period) {
+  const useMonthly = shouldAggregateMonthly(period, range);
   const chartRecords = useMonthly ? aggregateByMonth(records) : records;
   const labels = chartRecords.map((item) => (useMonthly ? formatMonthLabel(item.date) : formatDateLabel(item.date)));
-  const buyVolume = chartRecords.map((item) => item.bfq);
-  const sellVolume = chartRecords.map((item) => item.sfq);
-  const buyValue = chartRecords.map((item) => item.bfv);
-  const sellValue = chartRecords.map((item) => item.sfv);
+  const netVolume = chartRecords.map((item) => (item.bfq || 0) - (item.sfq || 0));
+  const netValue = chartRecords.map((item) => (item.bfv || 0) - (item.sfv || 0));
+  const roomLabels = records.map((item) => formatDateLabel(item.date));
   const room = records.map((item) => item.cfr);
 
   destroyChart("volume");
   destroyChart("value");
   destroyChart("room");
 
-  state.charts.volume = createBarChart(
+  state.charts.volume = createNetBarChart(
     document.getElementById("volumeChart"),
     labels,
-    buyVolume,
-    sellVolume,
+    netVolume,
     "cổ phiếu"
   );
-  state.charts.value = createBarChart(
+  state.charts.value = createNetBarChart(
     document.getElementById("valueChart"),
     labels,
-    buyValue,
-    sellValue,
+    netValue,
     "VND"
   );
-  state.charts.room = createRoomChart(document.getElementById("roomChart"), labels, room);
+  state.charts.room = createRoomChart(document.getElementById("roomChart"), roomLabels, room);
 }
 
 async function loadData() {
@@ -406,7 +420,7 @@ async function loadData() {
 
   const range = getRange(state.period);
   if (state.period === "custom" && (!range.start || !range.end)) {
-    setMessage("Khoảng ngày tùy chọn cần có cả ngày bắt đầu và ngày kết thúc.", "error");
+    setMessage("Khoảng ngày tuỳ chọn cần có cả ngày bắt đầu và ngày kết thúc.", "error");
     return;
   }
 
@@ -452,7 +466,7 @@ async function loadData() {
     stats.netVolume = stats.buyVolume - stats.sellVolume;
     stats.netValue = stats.buyValue - stats.sellValue;
 
-    updateCharts(filtered, range);
+    updateCharts(filtered, range, state.period);
     setSummary(filtered, range, ticker, stats);
     setMessage(`Đang hiển thị ${filtered.length} phiên của ${ticker} từ ${formatFullDate(range.start)} đến ${formatFullDate(range.end)}.`);
 
@@ -502,6 +516,9 @@ periodGroup.addEventListener("click", (event) => {
   state.period = btn.dataset.period;
   updatePeriodUI();
   localStorage.setItem("foreign-flow-period", state.period);
+  if (state.period !== "custom") {
+    loadData();
+  }
 });
 
 loadBtn.addEventListener("click", loadData);
@@ -511,9 +528,16 @@ tickerInput.addEventListener("keydown", (event) => {
 
 startDateInput.addEventListener("change", () => {
   if (state.period === "custom") localStorage.setItem("foreign-flow-start", startDateInput.value);
+  if (state.period === "custom" && startDateInput.value && endDateInput.value) {
+    loadData();
+  }
 });
+
 endDateInput.addEventListener("change", () => {
   if (state.period === "custom") localStorage.setItem("foreign-flow-end", endDateInput.value);
+  if (state.period === "custom" && startDateInput.value && endDateInput.value) {
+    loadData();
+  }
 });
 
 initFromStorage();

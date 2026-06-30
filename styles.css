@@ -9,6 +9,8 @@
   --accent: #6ee7c8;
   --accent-2: #ffb36b;
   --accent-3: #8fb9ff;
+  --accent-red: #ff7b8f;
+  --accent-blue: #6aa8ff;
   --danger: #ff7b7b;
   --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
 }
@@ -96,6 +98,7 @@ h1 {
   line-height: 0.98;
   letter-spacing: -0.04em;
   max-width: 12ch;
+  color: var(--text);
 }
 
 .subcopy {
@@ -131,7 +134,7 @@ h1 {
 }
 
 .status-card {
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 22px;
   min-height: 180px;
   display: flex;
@@ -165,7 +168,7 @@ h1 {
 }
 
 .controls {
-  border-radius: 26px;
+  border-radius: 13px;
   padding: 20px;
   display: grid;
   gap: 18px;
@@ -218,7 +221,7 @@ input[type="date"] {
   background: rgba(5, 13, 25, 0.86);
   color: var(--text);
   border: 1px solid rgba(167, 203, 255, 0.18);
-  border-radius: 16px;
+  border-radius: 8px;
   padding: 14px 16px;
   outline: none;
   transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
@@ -240,7 +243,7 @@ input[type="date"]:focus {
 .seg-btn {
   border: 0;
   cursor: pointer;
-  border-radius: 16px;
+  border-radius: 8px;
   transition: transform 0.18s ease, opacity 0.18s ease, background 0.18s ease, color 0.18s ease;
 }
 
@@ -283,6 +286,10 @@ input[type="date"]:focus {
   gap: 16px;
 }
 
+.custom-range[hidden] {
+  display: none !important;
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -291,7 +298,7 @@ input[type="date"]:focus {
 }
 
 .metric {
-  border-radius: 22px;
+  border-radius: 11px;
   padding: 18px 18px 16px;
   display: grid;
   gap: 8px;
@@ -300,11 +307,28 @@ input[type="date"]:focus {
 .metric strong {
   font-size: clamp(1.3rem, 2.1vw, 2rem);
   letter-spacing: -0.04em;
+  color: var(--text);
 }
 
 .metric span:last-child {
   color: var(--muted);
   line-height: 1.4;
+}
+
+.metric strong.is-positive {
+  color: var(--accent);
+}
+
+.metric strong.is-negative {
+  color: var(--danger);
+}
+
+.metric strong.is-neutral {
+  color: var(--text);
+}
+
+.metric span[hidden] {
+  display: none;
 }
 
 .chart-grid {
@@ -314,7 +338,7 @@ input[type="date"]:focus {
 }
 
 .chart-card {
-  border-radius: 26px;
+  border-radius: 13px;
   padding: 18px;
 }
 
@@ -330,6 +354,7 @@ input[type="date"]:focus {
   margin: 0 0 6px;
   font-family: "Space Grotesk", sans-serif;
   font-size: 1.35rem;
+  color: var(--text);
 }
 
 .chart-card p {
@@ -349,7 +374,7 @@ input[type="date"]:focus {
 
 .message {
   margin-top: 18px;
-  border-radius: 20px;
+  border-radius: 10px;
   padding: 16px 18px;
   display: flex;
   align-items: center;

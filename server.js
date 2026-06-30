@@ -52,7 +52,7 @@ async function serveStatic(req, res, pathname) {
         "Cache-Control": "no-cache",
       });
     } catch (error) {
-      send(res, 500, `Failed to load app: ${error.message}`);
+      send(res, 500, `Không thể tải ứng dụng: ${error.message}`);
     }
   }
 }
@@ -86,10 +86,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const { pathname } = url;
 
-  if (pathname.startsWith("/api/foreign/")) {
-    const ticker = pathname.split("/").pop();
+  if (pathname === "/api/foreign" || pathname.startsWith("/api/foreign/")) {
+    const tickerFromPath = pathname.startsWith("/api/foreign/") ? pathname.split("/").pop() : "";
+    const ticker = tickerFromPath || url.searchParams.get("ticker") || "";
     if (!ticker) {
-      send(res, 400, JSON.stringify({ status: 400, message: "Ticker is required", data: [] }), {
+      send(res, 400, JSON.stringify({ status: 400, message: "Cần có mã cổ phiếu", data: [] }), {
         "Content-Type": "application/json; charset=utf-8",
       });
       return;
@@ -103,5 +104,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, () => {
-  console.log(`Foreign flow dashboard running at http://localhost:${port}`);
+  console.log(`Bảng dòng tiền khối ngoại đang chạy tại http://localhost:${port}`);
 });
